@@ -216,13 +216,6 @@ export function Show({ id, look }: { id?: string; look?: number }) {
           )}
         </div>
       )}
-      {inline && player && entered && (
-        <aside className="suno-player" aria-label="נגן השיר">
-          <p className="cue"><mark>לוחצים play כאן, והשיר מתנגן בתצוגה</mark></p>
-          <iframe title="השיר" src={`https://suno.com/embed/${sunoId}`} allow="autoplay; encrypted-media" loading="eager" />
-          <button className="link" onClick={() => setPlayer(false)}>הסתרה</button>
-        </aside>
-      )}
       {blocked && entered && <button className="dot cue-btn" onClick={() => { setMuted(false); playIt(); }}><i aria-hidden="true" />הדפדפן עצר את המוזיקה, לחיצה מפעילה</button>}
       <nav className="programme" aria-label="סדר התצוגה">
         <button className={i === 0 ? 'on' : ''} onClick={() => jump(0)}><span className="num">00</span>פתיחה</button>
@@ -234,6 +227,12 @@ export function Show({ id, look }: { id?: string; look?: number }) {
         ))}
         <button className={i === 4 ? 'on' : ''} onClick={() => jump(4)}><span className="num">04</span>סיום</button>
         <span className="sp" />
+        {inline && player && entered && (
+          <div className="bar-player" aria-label="נגן השיר">
+            <mark className="cue">לוחצים play</mark>
+            <iframe title="השיר" src={`https://suno.com/embed/${sunoId}`} allow="autoplay; encrypted-media" />
+          </div>
+        )}
         {all.length > 1 && (
           <select aria-label="בחירת קולקציה" value={c.id} onChange={(e) => go(`#/show/${e.target.value}`)}>
             {all.map((x) => <option key={x.id} value={x.id}>{plain(x.name)}{x.status === 'draft' ? ' · טיוטה' : ''}</option>)}

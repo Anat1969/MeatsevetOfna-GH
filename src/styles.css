@@ -692,3 +692,8 @@ a.dot{text-decoration:none}
 .reel-editorial .reel-frame .plate,.reel-film .reel-frame .plate{object-fit:contain;position:absolute;inset:0}
 .reel-film{background:#14130f}
 .reel-film .reel-back{display:none}
+/* נגן Suno בתוך הסרגל: לא מעל התמונות. הסרגל גבוה יותר כשהנגן פתוח והתמונה מתכווצת בהתאם */
+.bar-player{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.bar-player iframe{border:0;width:min(340px,38vw);height:96px;background:#fff}
+.bar-player .cue{font-size:12px;white-space:nowrap}
+.suno-player{display:none}
