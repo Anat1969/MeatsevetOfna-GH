@@ -230,7 +230,7 @@ export function Show({ id, look }: { id?: string; look?: number }) {
         <span className="sp" />
         {inline && player && entered && (
           <div className="bar-player" aria-label="נגן השיר">
-            <mark className="cue">לוחצים play</mark>
+            <span className="cue"><mark>לוחצים play בנגן</mark></span>
             <iframe title="השיר" src={`https://suno.com/embed/${sunoId}`} allow="autoplay; encrypted-media" />
           </div>
         )}
