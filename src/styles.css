@@ -661,3 +661,34 @@ a.dot{text-decoration:none}
 .shot:has(.reel-sketch,.reel-model) .shot-n{color:transparent!important;-webkit-text-stroke-color:var(--ink)}
 .shot:has(.reel-sketch,.reel-model) .shot-text .haiku{box-shadow:inset -2px 0 0 var(--ink)}
 .shot-shade{transition:opacity .9s}
+
+/* ======================= בורדו מכוון: סדר הלחיצות (ענת, 17.12.2026) =======================
+   שלוש דרגות בכל מסך: בורדו = הלחיצה הבאה (אחת), מרקר = מידע שחשוב לקרוא עכשיו, השחרה = מה שכבר נעשה או מחכה. */
+:root{--bordeaux:#5E1F24}
+.dot i,.dot.next i{background:var(--bordeaux)}
+.dot{color:var(--bordeaux);font-weight:600}
+.dot:hover i{box-shadow:0 0 0 6px color-mix(in srgb,var(--bordeaux) 14%,transparent)}
+.dot:disabled i{background:var(--ink)}
+.dot.next i{box-shadow:0 0 0 0 color-mix(in srgb,var(--bordeaux) 40%,transparent);animation:nextPulse 2.4s ease-out infinite}
+@keyframes nextPulse{to{box-shadow:0 0 0 16px transparent}}
+.cue mark,.steps li.now{background:linear-gradient(transparent 55%,var(--mark) 55%)}
+.programme button.on{background:transparent!important;box-shadow:none;color:var(--bordeaux);font-weight:600}
+.programme button.on::after{transform:scaleX(1);background:var(--bordeaux);height:2px}
+.programme button:not(.on):not(.state):not(.ctl){color:color-mix(in srgb,var(--ink) 58%,transparent)}
+.programme button.state.next{color:var(--bordeaux);font-weight:600}
+.programme button.state.next i{box-shadow:inset 0 0 0 2px var(--bordeaux)}
+.bar-progress{background:var(--bordeaux)}
+.steps{list-style:none;margin:0;padding:0;display:flex;gap:26px;font:400 13px var(--mono);letter-spacing:.06em;color:color-mix(in srgb,var(--ink) 50%,transparent)}
+.steps li{display:flex;align-items:center;gap:8px;padding:2px 4px}
+.steps b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:500 12px var(--mono);box-shadow:inset 0 0 0 1px currentColor}
+.steps li.now{color:var(--ink);font-weight:500}
+.steps li.now b{background:var(--bordeaux);color:#fff;box-shadow:none}
+.suno-player{position:absolute;z-index:20;left:20px;bottom:76px;width:min(360px,calc(100% - 40px));display:flex;flex-direction:column;gap:6px;background:#f3efe8;padding:10px 12px}
+.suno-player iframe{border:0;width:100%;height:152px;background:#fff}
+.suno-player .cue{margin:0;font-size:13px}
+.cue-btn{position:absolute;z-index:25;left:50%;bottom:90px;transform:translateX(-50%);background:#f3efe8;padding:8px 16px}
+.reel-back{position:absolute;inset:-8%;background-size:cover;background-position:center;filter:blur(38px) brightness(.92);transform:scale(1.08)}
+.reel-sketch .reel-back,.reel-model .reel-back{display:none}
+.reel-editorial .reel-frame .plate,.reel-film .reel-frame .plate{object-fit:contain;position:absolute;inset:0}
+.reel-film{background:#14130f}
+.reel-film .reel-back{display:none}
