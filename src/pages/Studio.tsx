@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plate } from '../components/Plate';
 import { SilkLive } from '../components/silk/Silk';
 import { makeFilm } from '../components/VideoMaker';
-import { DRAG_TYPE, droppedUrl, getCollection, listCollections, mediaFn, ownerKey, promptBrief, promptFn, shrink, studio, uploadMedia } from '../lib/api';
+import { DRAG_TYPE, droppedUrl, getCollection, listCollections, mediaFn, ownerKey, promptBrief, promptFn, shrink, sourceFn, studio, uploadMedia } from '../lib/api';
 import type { Collection, Look, Media } from '../lib/types';
 import { SHOTS, SOURCE_LABEL, STAGES, accentOf, lead, primary, stageIndex } from '../lib/types';
 import type { Shot } from '../lib/types';
@@ -150,7 +150,10 @@ function ShotCell({ c, l, st, busy, up, draft, choose, drop, flash, canDraft, mo
     return () => clearInterval(t);
   }, [playing, all.length]);
   useEffect(() => { if (all.length < 2) setPlaying(false); }, [all.length]);
-  const shown = playing && all.length > 1 ? all[idx % all.length] : m;
+  // the small images (ענת, 26.11.2026: "איך אפשר לנצל את התמונות הקטנות"): hover or focus shows one large in the cell
+  // without choosing it, a click chooses it for the runway, X deletes, dragging moves it to another stage
+  const [peek, setPeek] = useState<Media | null>(null);
+  const shown = peek ?? (playing && all.length > 1 ? all[idx % all.length] : m);
   return (
     <figure className={`cell cell-${st.id}${m ? ' has' : ''}${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = e.dataTransfer.types.includes(DRAG_TYPE) ? 'move' : 'copy'; setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <figcaption>
@@ -171,11 +174,11 @@ function ShotCell({ c, l, st, busy, up, draft, choose, drop, flash, canDraft, mo
       <input ref={inp} type="file" accept="image/*" multiple hidden onChange={(e) => { for (const f of [...(e.target.files ?? [])]) up(f, 'image', st.id); e.target.value = ''; }} />
       <p className="cell-brief">{p ? promptBrief(p.he, p.body_he) : ''}</p>
       <div className="cell-tray">{all.length > 1 && all.map((x) => (
-          <span key={x.id} className={x.is_primary ? 'on' : ''}>
-            <button onClick={() => choose(x)} title={`${SOURCE_LABEL[x.source]}${x.is_primary ? ' · נבחר' : ''} · גרירה לשלב אחר`}><img src={x.url} alt="" draggable onDragStart={drag(x)} /></button>
+          <span key={x.id} className={x.is_primary ? 'on' : ''} onMouseEnter={() => setPeek(x)} onMouseLeave={() => setPeek(null)}>
+            <button onClick={() => { setPeek(null); choose(x); }} onFocus={() => setPeek(x)} onBlur={() => setPeek(null)} title={`${SOURCE_LABEL[x.source]}${x.is_primary ? ' · נבחרה' : ' · לחיצה בוחרת'} · גרירה לשלב אחר`} aria-label={`${SOURCE_LABEL[x.source]}${x.is_primary ? ', נבחרה' : ', בחירה'}`}><img src={x.url} alt="" draggable onDragStart={drag(x)} /></button>
             <button className="x" onClick={() => drop(x)} aria-label="מחיקה">×</button>
           </span>
-        ))}</div>
+        ))}{all.length > 1 && <p className="tray-hint">מעבר: הצצה · לחיצה: בחירה · X: מחיקה · גרירה: לשלב אחר</p>}</div>
       <div className="cell-act">
         {p && <button className="link" onClick={() => copy(p.en, flash, `פרומפט ה${st.label}`)} title={p.en}>פרומפט</button>}
         {p && <button className="link" onClick={() => copy(p.he, flash, `פרומפט ה${st.label} בעברית`)} title={p.he}>בעברית</button>}
@@ -191,6 +194,8 @@ function Lane({ c, l, patch, setMedia, flash, canDraft, move }: { c: Collection;
   const [busy, setBusy] = useState(''); const [pct, setPct] = useState(0); const [open, setOpen] = useState(false);
   const vidIn = useRef<HTMLInputElement>(null);
   const img = primary(l, 'image'), vid = primary(l, 'video');
+  const [peekFilm, setPeekFilm] = useState<Media | null>(null);
+  const film0 = peekFilm ?? vid;
   const films = l.media.filter((m) => m.kind === 'video').sort((a, b) => b.created_at.localeCompare(a.created_at));
   const work = async (label: string, f: () => Promise<void>): Promise<void> => { setBusy(label); setPct(0); try { await f(); } catch (e) { flash((e as Error).message); } finally { setBusy(''); } };
   const stageOf = (m: Media) => m.stage ?? (m.kind === 'video' ? 'film' : 'editorial');
@@ -245,19 +250,19 @@ function Lane({ c, l, patch, setMedia, flash, canDraft, move }: { c: Collection;
         {SHOTS.map((st) => <ShotCell key={st.id} c={c} l={l} st={st} busy={busy} up={up} draft={draft} choose={choose} drop={drop} flash={flash} canDraft={canDraft} move={move} pull={pull} reprompt={reprompt} />)}
         <figure className={`cell cell-film${vid ? ' has' : ''}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); for (const f of [...e.dataTransfer.files]) if (f.type.startsWith('video')) up(f, 'video', 'film'); }}>
           <figcaption><b>סרטונים</b><span>מהצילום, או העלאה של כמה</span></figcaption>
-          <div className="cell-media">{vid ? <video src={vid.url} poster={img?.url} muted loop autoPlay playsInline controls /> : <span className="cell-empty" aria-hidden="true"><i /><i /><em>טרם</em></span>}</div>
+          <div className="cell-media">{film0 ? <video key={film0.id} src={film0.url} poster={img?.url} muted loop autoPlay playsInline controls /> : <span className="cell-empty" aria-hidden="true"><i /><i /><em>טרם</em></span>}</div>
           <p className="cell-brief">{films.length ? `${films.length} ${films.length === 1 ? 'סרטון' : 'סרטונים'}. הנבחר מוצג במסלול.` : ''}</p>
           <div className="cell-tray">{films.length > 1 && films.map((x) => (
-              <span key={x.id} className={x.is_primary ? 'on' : ''}>
-                <button onClick={() => choose(x)} title={`${SOURCE_LABEL[x.source]}${x.is_primary ? ' · מוצג במסלול' : ' · להציג במסלול'}`}><video src={x.url} muted preload="metadata" /></button>
+              <span key={x.id} className={x.is_primary ? 'on' : ''} onMouseEnter={() => setPeekFilm(x)} onMouseLeave={() => setPeekFilm(null)}>
+                <button onClick={() => { setPeekFilm(null); choose(x); }} onFocus={() => setPeekFilm(x)} onBlur={() => setPeekFilm(null)} title={`${SOURCE_LABEL[x.source]}${x.is_primary ? ' · מוצג במסלול' : ' · לחיצה: להציג במסלול'}`} aria-label={`סרטון: ${SOURCE_LABEL[x.source]}${x.is_primary ? ', מוצג במסלול' : ', בחירה'}`}><video src={`${x.url}#t=0.6`} muted preload="metadata" playsInline /></button>
                 <button className="x" onClick={() => drop(x)} aria-label="מחיקה">×</button>
               </span>
-            ))}</div>
+            ))}{films.length > 1 && <p className="tray-hint">מעבר: הצצה · לחיצה: להציג במסלול · X: מחיקה</p>}</div>
           <div className="cell-act">
             <button className="link" disabled={!img || !!busy} onClick={film}>יצירה</button>
             <button className="link" onClick={() => copy(l.motion_en, flash, 'הוראת התנועה')}>תנועה</button>
             <button className="link" onClick={() => vidIn.current?.click()}>העלאה</button>
-            {vid && <a className="link" href={vid.url} download>הורדה</a>}
+            {film0 && <a className="link" href={film0.url} download>הורדה</a>}
           </div>
           <input ref={vidIn} type="file" accept="video/*" multiple hidden onChange={(e) => { for (const f of [...(e.target.files ?? [])]) up(f, 'video', 'film'); e.target.value = ''; }} />
         </figure>
@@ -277,6 +282,43 @@ function Lane({ c, l, patch, setMedia, flash, canDraft, move }: { c: Collection;
   );
 }
 
+/** מקור ההשראה: פרטי. נשמר בטבלה סגורה ונקרא רק עם מפתח העורכת, ולא מופיע בבית, במסלול או בקישורי שיתוף. */
+function SourcePanel({ id }: { id: string }) {
+  const [state, setState] = useState<'load' | 'locked' | 'owner' | 'ok'>('load');
+  const [row, setRow] = useState({ title: '', author: '', body: '' });
+  const [imageUrl, setImageUrl] = useState(''); const [file, setFile] = useState<File | null>(null); const [msg, setMsg] = useState('');
+  const load = useCallback(async () => {
+    setState('load');
+    try { const r = await sourceFn({ action: 'get', id }); setRow({ title: r.source?.title ?? '', author: r.source?.author ?? '', body: r.source?.body ?? '' }); setImageUrl(r.imageUrl ?? ''); setState('ok'); }
+    catch (e) { setState((e as Error).message === 'LOCKED' ? 'locked' : (e as Error).message === 'OWNER' ? 'owner' : 'locked'); }
+  }, [id]);
+  useEffect(() => { load(); }, [load]);
+  const save = async () => {
+    setMsg('שומר');
+    try {
+      const image = file ? await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = rej; fr.readAsDataURL(file); }) : undefined;
+      await sourceFn({ action: 'set', id, ...row, image }); setFile(null); setMsg('נשמר'); load();
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  if (state === 'load') return <div className="words"><p className="hint">טוען</p></div>;
+  if (state === 'locked') return <div className="words"><p>המקור פרטי ולכן נעול עד שמוגדרת סיסמת עורכת.</p><p className="hint">להגדרה: הסוד MO_OWNER_KEY בפונקציות של cultura-GH. אחר כך נכנסים לסטודיו עם הסיסמה והמקור נפתח.</p></div>;
+  if (state === 'owner') return <div className="words"><Gate onOk={load} /></div>;
+  return (
+    <div className="words">
+      <div>
+        <label>שם היצירה</label><input className="field" value={row.title} onChange={(e) => setRow({ ...row, title: e.target.value })} />
+        <label>יוצר או יוצרת</label><input className="field" value={row.author} onChange={(e) => setRow({ ...row, author: e.target.value })} />
+        <label>מילות השיר</label><textarea className="field" rows={14} value={row.body} onChange={(e) => setRow({ ...row, body: e.target.value })} />
+        <label>קובץ המקור (תמונה או PDF)</label>
+        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        {imageUrl && <a className="btn quiet" href={imageUrl} target="_blank" rel="noreferrer">פתיחת הקובץ השמור</a>}
+        <span className="hint">פרטי: רק עם סיסמת העורכת. לא מופיע בבית, במסלול ובקישורי שיתוף.</span>
+        <button className="dot" onClick={save}><i aria-hidden="true" />שמירת המקור</button> <span className="saved" role="status">{msg}</span>
+      </div>
+    </div>
+  );
+}
+
 const SUNO = /^https:\/\/(www\.)?suno\.com\//;
 function Sound({ c, apply, flash }: { c: Collection; apply: (f: (c: Collection) => Collection) => void; flash: (m: string) => void }) {
   const st = c.soundtrack ?? {};
@@ -290,8 +332,15 @@ function Sound({ c, apply, flash }: { c: Collection; apply: (f: (c: Collection) 
   const open = () => { const key = handoffKey(); put({ brief_he: brief, handoff: key }); window.open(partituraLink(c, brief, key), '_blank', 'noopener'); };
   const ch = choreography(st.duration ?? st.suno_duration);
   // a link saved before the server could read Suno: check it once
-  useEffect(() => { if (st.suno_url && !st.suno_state && !st.audio_url) void put({ suno_url: st.suno_url }); }, [c.id]);
+  useEffect(() => { if (st.suno_url && ((!st.suno_state && !st.audio_url) || st.suno_state === 'imported')) void put({ suno_url: st.suno_url }); }, [c.id]);
   const [checking, setChecking] = useState(false);
+  const [link, setLink] = useState(st.suno_url ?? '');
+  useEffect(() => setLink(st.suno_url ?? ''), [st.suno_url]);
+  const saveLink = async () => {
+    const t = link.trim();
+    if (!SUNO.test(t)) { flash('קישור Suno מתחיל ב-https://suno.com/'); return; }
+    setChecking(true); await put({ suno_url: t }); setChecking(false);
+  };
   const recheck = async () => { if (!st.suno_url) return; setChecking(true); await put({ suno_url: st.suno_url }); setChecking(false); };
   const file = async (f?: File | null) => {
     if (!f) return;
@@ -320,25 +369,35 @@ function Sound({ c, apply, flash }: { c: Collection; apply: (f: (c: Collection) 
           {busy ? 'מעלה' : st.audio_url ? 'החלפת קובץ' : 'העלאת קובץ שמע'}
           <input type="file" accept="audio/*" hidden onChange={(e) => file(e.target.files?.[0])} />
         </label>
-        <label>קישור לשיר ב-Suno</label>
-        <Field label="קישור Suno" v={st.suno_url ?? ''} on={(v) => { const t = v.trim(); if (!t || SUNO.test(t)) put({ suno_url: t }); else flash('קישור Suno מתחיל ב-https://suno.com/'); }} />
-        {st.suno_url && <a className="link" href={st.suno_url} target="_blank" rel="noreferrer">האזנה ב-Suno</a>}
-        {st.suno_url && !st.audio_url && (
+      </div>
+      <div className="sound-link">
+        <label>הקישור לשיר</label>
+        <p className="hint">מדביקים כאן את הקישור לשיר ב-Suno ושומרים. מהרגע הזה התצוגה מתחברת אליו לבד.</p>
+        <div className="sound-link-row">
+          <input aria-label="קישור Suno" className="fld" dir="ltr" placeholder="https://suno.com/s/..." value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void saveLink(); }} />
+          <button className="dot" disabled={checking || !link.trim() || (link.trim() === st.suno_url && !!st.audio_url)} onClick={() => void saveLink()}><i aria-hidden="true" />{checking ? 'מתחברת לשיר' : 'שמירת הקישור'}</button>
+        </div>
+        {st.suno_url && (
           <p className="sound-state">
-            {st.suno_state === 'private' ? <>השיר <b>פרטי</b> ב-Suno, ולכן אי אפשר לנגן אותו בתוך התצוגה. בינתיים התצוגה פותחת אותו בלשונית של Suno ורצה על האורך שלו{st.suno_duration ? ` (${Math.round(st.suno_duration)} שניות)` : ''}.<br />כדי שיתנגן בתוך התצוגה: ב-Suno הופכים את השיר לציבורי (Public), ואז "בדיקה מחדש".</>
-              : st.suno_state === 'no_audio' || st.suno_state === 'unknown' ? <>Suno לא נתן את קובץ השמע. התצוגה תפתח את השיר בלשונית של Suno.</>
-              : <>בודקת את הקישור ב-Suno.</>}
+            {st.audio_url && (st.suno_state === 'stream' || st.suno_state === 'imported') ? <><b>השיר מחובר.</b> הוא מתנגן בתוך התצוגה אחרי הלחיצה על "כניסה". אפשר לבדוק בנגן שלמעלה.</>
+              : st.audio_url ? <>לקולקציה יש קובץ שמע שהועלה, והוא זה שמתנגן בתצוגה.</>
+              : st.suno_state === 'private' ? <>השיר <b>פרטי</b> ב-Suno, ולכן אי אפשר לנגן אותו בתוך התצוגה. בינתיים "כניסה" פותחת אותו בלשונית של Suno, והתצוגה רצה על האורך שלו{st.suno_duration ? ` (${Math.round(st.suno_duration)} שניות)` : ''}.<br />כדי שיתנגן לבד: ב-Suno הופכים את השיר לציבורי (Public), ואז "בדיקה מחדש".</>
+              : st.suno_state === 'no_audio' || st.suno_state === 'unknown' ? <>הקישור נשמר, אבל Suno לא נתן את השמע. "כניסה" בתצוגה תפתח את השיר בלשונית של Suno, ולוחצים שם play.</>
+              : <>מתחברת לשיר ב-Suno.</>}
           </p>
         )}
-        {st.suno_url && st.suno_state === 'imported' && <p className="sound-state">השיר יובא מ-Suno ומתנגן בתוך התצוגה.</p>}
-        {st.suno_url && !st.audio_url && <button className="btn" disabled={checking} onClick={() => void recheck()}>{checking ? 'בודקת' : 'בדיקה מחדש'}</button>}
+        <div className="sound-act">
+          {st.suno_url && <a className="link" href={st.suno_url} target="_blank" rel="noreferrer">האזנה ב-Suno</a>}
+          {st.suno_url && !st.audio_url && <button className="btn" disabled={checking} onClick={() => void recheck()}>{checking ? 'בודקת' : 'בדיקה מחדש'}</button>}
+          {st.audio_url && <a className="btn" href={`#/show/${c.id}`}>לתצוגה עם המוזיקה</a>}
+        </div>
       </div>
     </div>
   );
 }
 
 function Editor({ c, apply, onDelete, canDraft }: { c: Collection; apply: (f: (c: Collection) => Collection) => void; onDelete: () => void; canDraft: boolean }) {
-  const [msg, setMsg] = useState(''); const [tab, setTab] = useState<'prod' | 'text' | 'sound'>(location.hash.includes('tab=sound') ? 'sound' : 'prod');
+  const [msg, setMsg] = useState(''); const [tab, setTab] = useState<'prod' | 'text' | 'sound' | 'src'>(location.hash.includes('tab=sound') ? 'sound' : 'prod');
   const flash = useCallback((m: string) => { setMsg(m); window.setTimeout(() => setMsg(''), 2600); }, []);
   const save = async (p: () => Promise<unknown>) => { setMsg('שומר'); try { await p(); setMsg('נשמר'); } catch (e) { setMsg((e as Error).message); } };
   const patchC = (p: Partial<Collection>) => { apply((x) => ({ ...x, ...p })); save(() => studio({ action: 'update_collection', id: c.id, patch: p })); };
@@ -394,10 +453,10 @@ function Editor({ c, apply, onDelete, canDraft }: { c: Collection; apply: (f: (c
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'prod'} className={tab === 'prod' ? 'on' : ''} onClick={() => setTab('prod')}>קו הייצור</button>
         <button role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}>הקולקציה במילים</button>
+        <button role="tab" aria-selected={tab === 'src'} className={tab === 'src' ? 'on' : ''} onClick={() => setTab('src')}>מקור ההשראה</button>
         <button role="tab" aria-selected={tab === 'sound'} className={tab === 'sound' ? 'on' : ''} onClick={() => setTab('sound')}>פס קול</button>
       </div>
-
-      {tab === 'sound' ? <Sound c={c} apply={apply} flash={flash} /> : tab === 'prod' ? (
+      {tab === 'src' ? <SourcePanel id={c.id} /> : tab === 'sound' ? <Sound c={c} apply={apply} flash={flash} /> : tab === 'prod' ? (
         <div className="lanes">{c.looks.map((l) => <Lane key={l.id} c={c} l={l} patch={patchL(l)} setMedia={setMedia(l)} flash={flash} canDraft={canDraft} move={move} />)}</div>
       ) : (
         <div className="words">

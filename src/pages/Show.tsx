@@ -88,6 +88,7 @@ export function Show({ id, look }: { id?: string; look?: number }) {
 
   // The soundtrack leads: a curtain gives the browser its click, then the song sets the length of every shot.
   const audio = useRef<HTMLAudioElement>(null);
+  // a file that does not play falls back to the Suno player, so the show is never silent without saying so
   const [bad, setBad] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [player, setPlayer] = useState(false);
